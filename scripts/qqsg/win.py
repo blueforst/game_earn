@@ -1,26 +1,14 @@
-"""QQ 三国客户端的最小操作原语：定位窗口、校验前台、截图、鼠标与键盘。
+"""窗口与输入原语：定位游戏窗口、校验前台、截图、鼠标与键盘。
 
 所有坐标都相对客户区左上角，单位是物理像素。每个输入动作发送前都会校验前台窗口，
 用户切走时抛出 NotForeground，什么也不发送。按键抬起不受校验限制，避免按键卡住。
-
-用法：
-  python gwin.py fg                      报告游戏是否在前台、客户区范围
-  python gwin.py shot OUT.png [--region X Y W H] [--scale 0.8]
-  python gwin.py click X Y [--button left|right]
-  python gwin.py key NAME [SECONDS]
-  python gwin.py seq right:1.2,up:0.5    依次按住按键指定秒数
-  python gwin.py type 廖化               输入文字（Unicode 键盘事件）
 """
 from __future__ import annotations
 
-import argparse
 import ctypes
 import ctypes.wintypes as wt
-import sys
 import time
 from pathlib import Path
-
-sys.stdout.reconfigure(encoding="utf-8")
 
 user32 = ctypes.WinDLL("user32", use_last_error=True)
 try:  # 按物理像素工作，不受系统显示缩放影响
@@ -72,6 +60,8 @@ user32.GetForegroundWindow.restype = wt.HWND
 user32.GetWindowThreadProcessId.argtypes = (wt.HWND, ctypes.POINTER(wt.DWORD))
 user32.GetClientRect.argtypes = (wt.HWND, ctypes.POINTER(wt.RECT))
 user32.ClientToScreen.argtypes = (wt.HWND, ctypes.POINTER(wt.POINT))
+user32.GetWindowTextW.argtypes = (wt.HWND, wt.LPWSTR, ctypes.c_int)
+user32.GetClassNameW.argtypes = (wt.HWND, wt.LPWSTR, ctypes.c_int)
 user32.SetCursorPos.argtypes = (ctypes.c_int, ctypes.c_int)
 user32.MapVirtualKeyW.argtypes, user32.MapVirtualKeyW.restype = (wt.UINT, wt.UINT), wt.UINT
 user32.SendInput.argtypes = (wt.UINT, ctypes.POINTER(_Input), ctypes.c_int)
@@ -108,6 +98,16 @@ def client_rect() -> tuple[int, int, int, int]:
     return pt.x, pt.y, pt.x + r.right, pt.y + r.bottom
 
 
+def fg_info() -> dict:
+    """前台窗口是谁、游戏客户区在哪。只读诊断，不改变窗口状态。"""
+    h = user32.GetForegroundWindow()
+    title, cls = ctypes.create_unicode_buffer(256), ctypes.create_unicode_buffer(256)
+    user32.GetWindowTextW(h, title, 256)
+    user32.GetClassNameW(h, cls, 256)
+    return {"foreground": is_foreground(), "client_rect": client_rect(),
+            "fg_class": cls.value, "fg_title": title.value}
+
+
 def _send(*inputs: _Input) -> None:
     arr = (_Input * len(inputs))(*inputs)
     sent = user32.SendInput(len(inputs), arr, ctypes.sizeof(_Input))
@@ -133,10 +133,11 @@ def move(x: int, y: int) -> None:
     user32.SetCursorPos(l + x, t + y)
 
 
-def click(x: int, y: int, button: str = "left", hold_time: float = 0.06) -> None:
+def click(x: int, y: int, button: str = "left", hold_time: float = 0.06, hover_time: float = 0.15) -> None:
+    """先挪到目标上停 hover_time 再按。太短（实测 0.03 秒）时，鼠标长途移动后的第一次点击偶尔不生效。"""
     down, up = _BUTTONS[button]
     move(x, y)
-    time.sleep(0.03)
+    time.sleep(hover_time)
     _send(_mouse(down))
     time.sleep(hold_time)
     _send(_mouse(up))
@@ -160,7 +161,7 @@ def hold(name: str, seconds: float) -> None:
 
 
 def type_text(text: str) -> None:
-    """用 Unicode 键盘事件输入文字，不依赖输入法状态。"""
+    """用 Unicode 键盘事件输入文字，不依赖输入法状态（游戏输入框不认，需要时另想办法）。"""
     assert_foreground()
     units = [ord(c) for c in text]
     events = []
@@ -173,7 +174,7 @@ def type_text(text: str) -> None:
 
 
 def grab(region: tuple[int, int, int, int] | None = None):
-    """截取客户区，或客户区内的一块区域 (x, y, w, h)。"""
+    """截取客户区，或客户区内的一块区域 (x, y, w, h)。不要求游戏在前台，但被遮挡时截到的是遮挡物。"""
     from PIL import ImageGrab
     l, t, r, b = client_rect()
     if region:
@@ -182,48 +183,11 @@ def grab(region: tuple[int, int, int, int] | None = None):
     return ImageGrab.grab(bbox=(l, t, r, b), all_screens=True)
 
 
-def main() -> None:
-    ap = argparse.ArgumentParser(description="QQ 三国客户端的最小操作原语")
-    sub = ap.add_subparsers(dest="cmd", required=True)
-    sub.add_parser("fg")
-    s = sub.add_parser("shot")
-    s.add_argument("out")
-    s.add_argument("--region", nargs=4, type=int, metavar=("X", "Y", "W", "H"))
-    s.add_argument("--scale", type=float, default=1.0)
-    c = sub.add_parser("click")
-    c.add_argument("x", type=int), c.add_argument("y", type=int), c.add_argument("--button", default="left")
-    k = sub.add_parser("key")
-    k.add_argument("name"), k.add_argument("seconds", type=float, nargs="?", default=0.05)
-    q = sub.add_parser("seq")
-    q.add_argument("steps", help="形如 right:1.2,up:0.5，依次按住按键指定秒数")
-    t = sub.add_parser("type")
-    t.add_argument("text", help="要输入的文字，如 廖化")
-    a = ap.parse_args()
-
-    if a.cmd == "fg":
-        print({"foreground": is_foreground(), "client_rect": client_rect()})
-    elif a.cmd == "shot":
-        img = grab(tuple(a.region) if a.region else None)
-        if a.scale != 1:
-            img = img.resize((round(img.width * a.scale), round(img.height * a.scale)))
-        Path(a.out).parent.mkdir(parents=True, exist_ok=True)
-        img.save(a.out)
-        print(f"saved {a.out} {img.size}")
-    elif a.cmd == "click":
-        click(a.x, a.y, a.button)
-        print(f"clicked {a.x},{a.y}")
-    elif a.cmd == "key":
-        hold(a.name, a.seconds)
-        print(f"key {a.name} {a.seconds}s")
-    elif a.cmd == "seq":
-        for step in a.steps.split(","):
-            name, sec = step.split(":")
-            hold(name, float(sec))
-            print(f"key {name} {sec}s")
-    elif a.cmd == "type":
-        type_text(a.text)
-        print(f"typed {a.text}")
-
-
-if __name__ == "__main__":
-    main()
+def save_shot(out: str, region: tuple[int, int, int, int] | None = None, scale: float = 1.0) -> tuple[int, int]:
+    """截图存盘，返回存下的尺寸。"""
+    img = grab(region)
+    if scale != 1:
+        img = img.resize((round(img.width * scale), round(img.height * scale)))
+    Path(out).parent.mkdir(parents=True, exist_ok=True)
+    img.save(out)
+    return img.size
