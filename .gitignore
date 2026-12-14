@@ -1,0 +1,26 @@
+# 原始截图、录屏及运行数据请放在 local/ 下
+/local/
+/private/
+/logs/
+*.log
+*.sqlite*
+.env
+.env.*
+*.key
+*.pem
+*.png
+*.jpg
+*.jpeg
+*.webp
+*.bmp
+*.gif
+*.mp4
+*.mov
+*.mkv
+*.avi
+.venv/
+__pycache__/
+*.pyc
+node_modules/
+.DS_Store
+Thumbs.db
