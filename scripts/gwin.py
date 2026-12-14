@@ -9,6 +9,7 @@
   python gwin.py click X Y [--button left|right]
   python gwin.py key NAME [SECONDS]
   python gwin.py seq right:1.2,up:0.5    依次按住按键指定秒数
+  python gwin.py type 廖化               输入文字（Unicode 键盘事件）
 """
 from __future__ import annotations
 
@@ -29,13 +30,14 @@ except Exception:
 
 WINDOW_CLASS = "QQSGWinClass"
 VK = {"left": 0x25, "up": 0x26, "right": 0x27, "down": 0x28,
-      "enter": 0x0D, "esc": 0x1B, "space": 0x20, "tab": 0x09}
+      "enter": 0x0D, "esc": 0x1B, "space": 0x20, "tab": 0x09,
+      "back": 0x08, "delete": 0x2E, "ctrl": 0x11, "shift": 0x10, "alt": 0x12}
 VK.update({c: ord(c.upper()) for c in "abcdefghijklmnopqrstuvwxyz0123456789"})
 VK.update({f"f{i}": 0x6F + i for i in range(1, 13)})
 
 LEFT_DOWN, LEFT_UP, RIGHT_DOWN, RIGHT_UP = 0x0002, 0x0004, 0x0008, 0x0010
 _BUTTONS = {"left": (LEFT_DOWN, LEFT_UP), "right": (RIGHT_DOWN, RIGHT_UP)}
-KEYEVENTF_KEYUP = 0x0002
+KEYEVENTF_KEYUP, KEYEVENTF_UNICODE = 0x0002, 0x0004
 
 
 class WindowNotFound(RuntimeError):
@@ -157,6 +159,19 @@ def hold(name: str, seconds: float) -> None:
         key_up(name)
 
 
+def type_text(text: str) -> None:
+    """用 Unicode 键盘事件输入文字，不依赖输入法状态。"""
+    assert_foreground()
+    units = [ord(c) for c in text]
+    events = []
+    for unit in units:
+        for flag in (KEYEVENTF_UNICODE, KEYEVENTF_UNICODE | KEYEVENTF_KEYUP):
+            i = _Input()
+            i.type, i.ki = 1, _KeybdInput(0, unit, flag, 0, None)
+            events.append(i)
+    _send(*events)
+
+
 def grab(region: tuple[int, int, int, int] | None = None):
     """截取客户区，或客户区内的一块区域 (x, y, w, h)。"""
     from PIL import ImageGrab
@@ -181,6 +196,8 @@ def main() -> None:
     k.add_argument("name"), k.add_argument("seconds", type=float, nargs="?", default=0.05)
     q = sub.add_parser("seq")
     q.add_argument("steps", help="形如 right:1.2,up:0.5，依次按住按键指定秒数")
+    t = sub.add_parser("type")
+    t.add_argument("text", help="要输入的文字，如 廖化")
     a = ap.parse_args()
 
     if a.cmd == "fg":
@@ -203,6 +220,9 @@ def main() -> None:
             name, sec = step.split(":")
             hold(name, float(sec))
             print(f"key {name} {sec}s")
+    elif a.cmd == "type":
+        type_text(a.text)
+        print(f"typed {a.text}")
 
 
 if __name__ == "__main__":
