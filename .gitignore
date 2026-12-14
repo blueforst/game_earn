@@ -24,3 +24,6 @@ __pycache__/
 node_modules/
 .DS_Store
 Thumbs.db
+
+# 脚本用的界面模板需要入库
+!scripts/tpl/*.png
