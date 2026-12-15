@@ -33,7 +33,7 @@
 - 流程：`run [--max N --budget 秒 --prefer npc]`。每步看一帧选动作：有确定就 confirm，教程面板开着就 page_through，对话框开着就按菜单选 pick / pick_row / talk，追踪面板第 3 行有计数目标就寻路到怪并 fight，否则寻路到目标 NPC，到达后按 G。追踪面板出现或消失、动作无效、原地空转时停。
 - 自检：`.venv/Scripts/python.exe scripts/selftest.py`，用本机 `local/shots/` 的原生截图做 35 项正反例，当前全部通过。改模板、阈值、布局后先跑它。样本不入 Git，换机器会缺文件。
 - 模板 `scripts/tpl/`（12 个，入库）：`dlg_corner_wood` `tracker_title` `opt_excl` `mark_excl` `mark_quest` `mm_excl` `btn_ok` `panel_quest` `panel_f11` `tut_title` `nav_next` `nav_close`。还没采到样本：`opt_quest`（「?」菜单项图标）。
-- 旧脚本 `gwin.py` `eyes.py` `move.py` `dialog.py` `pager.py` 与旧模板已删除，需要时从 Git 提交 `7c8f173` 找回。七星坛平台对齐、爬梯（`align` `climb`）随之移除，自动寻路已能自己走完平台与梯子。
+- 旧脚本 `gwin.py` `eyes.py` `move.py` `dialog.py` `pager.py` 与旧模板已删除，需要时从 Git 提交 `2237c92` 找回。七星坛平台对齐、爬梯（`align` `climb`）随之移除，自动寻路已能自己走完平台与梯子。
 - 依赖：pillow、numpy、opencv-python（uv 管理）。没有用 OCR。
 
 ## 判断逻辑的验证情况

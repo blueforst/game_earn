@@ -37,8 +37,8 @@
 | 战斗中误报「掉血」 | 生命条上叠着白色数字，列占比掉到 0.38 | 真掉血：HUD 始终 520/520 | 判定阈值 0.4→0.25，读数回到 1.0 |
 | 无箭头的「?」标记漏检 | 半透明精灵，颜色随背景变 | 颜色范围太窄：放宽后更差；带掩膜的模板匹配反例也到 0.93 | 不再投入，流程改为按 G 后看对话框是否打开 |
 
-- Skill 改动：两句。「确定」只在认出面板后点；自动流程带重复检测、小步数首跑、改动与实跑串联。回退：`git checkout 7c8f173 -- .agents/skills/game-research/SKILL.md`。
-- 脚本改动：旧的五个脚本与四个旧模板删除，换成入口 `scripts/q.py` + 包 `scripts/qqsg/`（win / vision / ui / steps，两者合计 1052 行）和自检 `scripts/selftest.py`。回退：`git checkout 7c8f173 -- scripts/`。
+- Skill 改动：两句。「确定」只在认出面板后点；自动流程带重复检测、小步数首跑、改动与实跑串联。回退：`git checkout 2237c92 -- .agents/skills/game-research/SKILL.md`。
+- 脚本改动：旧的五个脚本与四个旧模板删除，换成入口 `scripts/q.py` + 包 `scripts/qqsg/`（win / vision / ui / steps，两者合计 1052 行）和自检 `scripts/selftest.py`。回退：`git checkout 2237c92 -- scripts/`。
 - 最短复现：`.venv/Scripts/python.exe scripts/selftest.py`（离线，35 项）；`scripts/q.py run --prefer npc --max 10`（需重连后，预期自动交付「御强扶弱」）。
 
 ## 4　耗时、次数与消耗
